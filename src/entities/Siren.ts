@@ -6,6 +6,7 @@ export class Siren extends Enemy {
   damage = 0;
   scoreValue = 50;
   color = '#d59bff';
+  override harmsIsland = false;
   private song = 0;
 
   constructor(x: number, y: number) {

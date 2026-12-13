@@ -7,6 +7,8 @@ export abstract class Enemy extends LivingEntity {
   damage = 10;
   scoreValue = 10;
   color = '#ffffff';
+  /** Whether the enemy hurts the lighthouse when it reaches the island. */
+  harmsIsland = true;
   stunTimer = 0;
 
   constructor(x: number, y: number, radius: number, speed: number, hp: number) {

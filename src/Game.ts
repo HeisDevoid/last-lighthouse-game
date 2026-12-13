@@ -4,8 +4,8 @@ import { GameManager } from './GameManager';
 import { Utils } from './Utils';
 import type { Enemy } from './entities/Enemy';
 import { OilBarrel } from './entities/OilBarrel';
+import type { LivingEntity } from './entities/LivingEntity';
 import { Particle } from './entities/Particle';
-import { Siren } from './entities/Siren';
 import { createEnemy } from './factories/EnemyFactory';
 import { HighScoreStorage, type HighScore } from './highscore/HighScoreStorage';
 import type { Player } from './model/Player';
@@ -36,7 +36,8 @@ export class Game {
   state: GameState = GameState.Menu;
   private stateBeforePause: GameState = GameState.Playing;
 
-  entities: Enemy[] = [];
+  enemies: Enemy[] = [];
+  barrels: OilBarrel[] = [];
   particles: Particle[] = [];
 
   private readonly playerService = new PlayerService();
@@ -167,7 +168,8 @@ export class Game {
 
   private newGame(): void {
     GameManager.instance.reset();
-    this.entities = [];
+    this.enemies = [];
+    this.barrels = [];
     this.particles = [];
     this.flashRings = [];
     this.newRecord = false;
@@ -257,37 +259,44 @@ export class Game {
       this.barrelTimer = Utils.randomRange(11, 16);
     }
 
-    // enemies vs the beam and the island
+    // enemies and barrels vs the beam, enemies vs the island
     const beamLength = this.playerService.getBeamLength(player);
     const beamHalfAngle = this.playerService.getBeamHalfAngle(player);
     const beamPower = this.playerService.getBeamPower(player);
-    for (const e of this.entities) {
+    const lightUp = (target: LivingEntity): void => {
+      const dist = Utils.distance(player.x, player.y, target.x, target.y);
+      const angle = Utils.angleTo(player.x, player.y, target.x, target.y);
+      const spread = beamHalfAngle + Math.atan2(target.radius, Math.max(dist, 1));
+      target.lit = dist - target.radius < beamLength && Math.abs(Utils.angleDiff(angle, player.beamAngle)) < spread;
+      if (target.lit) {
+        target.takeDamage(beamPower * dt);
+        if (Utils.chance(dt * 10)) this.spawnParticles(target.x, target.y, '#fff3c4', 1);
+      }
+    };
+
+    for (const e of this.enemies) {
       e.update(dt);
       if (e.dead) continue;
-
+      lightUp(e);
       const dist = Utils.distance(player.x, player.y, e.x, e.y);
-      const angle = Utils.angleTo(player.x, player.y, e.x, e.y);
-      const spread = beamHalfAngle + Math.atan2(e.radius, Math.max(dist, 1));
-      e.lit = dist - e.radius < beamLength && Math.abs(Utils.angleDiff(angle, player.beamAngle)) < spread;
-      if (e.lit) {
-        e.takeDamage(beamPower * dt);
-        if (Utils.chance(dt * 10)) this.spawnParticles(e.x, e.y, '#fff3c4', 1);
-      }
-
-      if (e instanceof OilBarrel) {
-        if (e.x < -40 || e.x > WIDTH + 40) e.dead = true;
-      } else if (!(e instanceof Siren) && !e.dead && dist < ISLAND_RADIUS + e.radius) {
+      if (e.harmsIsland && !e.dead && dist < ISLAND_RADIUS + e.radius) {
         e.dead = true;
         this.playerService.damage(player, e.damage);
         this.spawnParticles(e.x, e.y, e.color, 20);
       }
     }
-    this.entities = this.entities.filter((e) => !e.dead);
+    this.enemies = this.enemies.filter((e) => !e.dead);
+
+    for (const b of this.barrels) {
+      b.update(dt);
+      lightUp(b);
+      if (b.isOffScreen()) b.dead = true;
+    }
+    this.barrels = this.barrels.filter((b) => !b.dead);
 
     // waves
     if (this.state === GameState.Playing && this.spawnQueue.length === 0) {
-      const enemiesLeft = this.entities.filter((e) => !(e instanceof OilBarrel)).length;
-      if (enemiesLeft === 0) {
+      if (this.enemies.length === 0) {
         const bonus = 100 * gm.wave;
         gm.score += bonus;
         this.playerService.repair(player, 10);
@@ -313,18 +322,18 @@ export class Game {
       const dist = Utils.randomRange(200, 250);
       const x = CENTER_X + Math.cos(angle) * dist;
       const y = Utils.clamp(CENTER_Y + Math.sin(angle) * dist, 50, HEIGHT - 50);
-      this.entities.push(createEnemy(type, x, y));
+      this.enemies.push(createEnemy(type, x, y));
       this.spawnParticles(x, y, '#d59bff', 24);
       return;
     }
     const [x, y] = this.randomEdgePoint();
-    this.entities.push(createEnemy(type, x, y));
+    this.enemies.push(createEnemy(type, x, y));
   }
 
   private spawnBarrel(): void {
     const x = Utils.chance(0.5) ? -20 : WIDTH + 20;
     const y = Utils.chance(0.5) ? Utils.randomRange(70, 230) : Utils.randomRange(410, 570);
-    this.entities.push(createEnemy('barrel', x, y));
+    this.barrels.push(new OilBarrel(x, y));
   }
 
   private randomEdgePoint(): [number, number] {
@@ -372,6 +381,9 @@ export class Game {
   }
 
   private onFlash(event: FlashEvent): void {
+    for (const b of this.barrels) {
+      if (Utils.distance(b.x, b.y, event.x, event.y) <= event.radius + b.radius) b.takeDamage(1.5);
+    }
     this.flashRings.push({ x: event.x, y: event.y, radius: event.radius, age: 0 });
     this.screenFlash = 0.5;
     this.playSound('flash');
@@ -469,7 +481,8 @@ export class Game {
       ctx.translate(Utils.randomRange(-1, 1) * this.shakePower, Utils.randomRange(-1, 1) * this.shakePower);
     }
     this.drawSea(ctx);
-    for (const e of this.entities) e.draw(ctx);
+    for (const b of this.barrels) b.draw(ctx);
+    for (const e of this.enemies) e.draw(ctx);
     if (inGame) {
       const length = this.playerService.getBeamLength(player);
       const halfAngle = this.playerService.getBeamHalfAngle(player);
@@ -712,7 +725,8 @@ export class Game {
     const lines = [
       `fps: ${Math.round(this.fps)}`,
       `state: ${GameState[this.state]}`,
-      `entities: ${this.entities.length}`,
+      `enemies: ${this.enemies.length}`,
+      `barrels: ${this.barrels.length}`,
       `particles: ${this.particles.length}`,
       `flash listeners: ${gm.events.listenerCount('flash')}`,
       `hurt listeners: ${gm.events.listenerCount('hurt')}`,
