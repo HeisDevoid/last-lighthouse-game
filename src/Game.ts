@@ -6,13 +6,13 @@ import { OilBarrel } from './entities/OilBarrel';
 import type { LivingEntity } from './entities/LivingEntity';
 import { Particle } from './entities/Particle';
 import { createEnemy } from './factories/EnemyFactory';
+import { SoundPlayer, type SoundName } from './SoundPlayer';
 import { HighScoreStorage, type HighScore } from './highscore/HighScoreStorage';
 import { EventBus } from './EventBus';
 import { FLASH_COOLDOWN, FLASH_COST, Player } from './model/Player';
 import type { World } from './World';
 import { GameState, type EnemyType } from './types';
 
-const SETTINGS_KEY = 'last-lighthouse.settings';
 const MAX_PARTICLES = 1500;
 const ROCKS: [number, number, number][] = [
   [-26, -14, 12],
@@ -70,8 +70,7 @@ export class Game implements World {
   private bannerText = '';
   private bannerTime = 0;
 
-  private audio: AudioContext | null = null;
-  private muted = false;
+  private readonly sound = new SoundPlayer();
 
   private showDebug = false;
   private fps = 60;
@@ -82,7 +81,6 @@ export class Game implements World {
     if (!ctx) throw new Error('Canvas 2D is not supported');
     this.ctx = ctx;
     this.best = this.highScores.getBest();
-    this.loadSettings();
     this.bindInput();
     this.events.on('flash', (event) => this.onFlash(event));
     this.events.on('hurt', (event) => this.onHurt(event.amount));
@@ -119,7 +117,7 @@ export class Game implements World {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    this.unlockAudio();
+    this.sound.unlock();
     switch (event.code) {
       case 'Enter':
         if (this.state === GameState.Menu || (this.state === GameState.GameOver && this.time - this.gameOverTime > 1)) this.newGame();
@@ -133,8 +131,7 @@ export class Game implements World {
         this.togglePause();
         break;
       case 'KeyM':
-        this.muted = !this.muted;
-        this.saveSettings();
+        this.sound.toggleMute();
         break;
       case 'Backquote':
         this.showDebug = !this.showDebug;
@@ -149,7 +146,7 @@ export class Game implements World {
   }
 
   private onMouseDown(event: MouseEvent): void {
-    this.unlockAudio();
+    this.sound.unlock();
     this.onMouseMove(event);
     if (this.state === GameState.Menu || (this.state === GameState.GameOver && this.time - this.gameOverTime > 1)) {
       this.newGame();
@@ -408,76 +405,8 @@ export class Game implements World {
 
   // ---------------------------------------------------------------- sound
 
-  private unlockAudio(): void {
-    if (!this.audio) {
-      if (typeof AudioContext === 'undefined') return;
-      this.audio = new AudioContext();
-    }
-    if (this.audio.state === 'suspended') void this.audio.resume();
-  }
-
-  playSound(name: string): void {
-    if (this.muted || !this.audio) return;
-    switch (name) {
-      case 'kill':
-        this.tone(520, 880, 0.12, 'triangle', 0.06);
-        break;
-      case 'hurt':
-        this.tone(160, 50, 0.3, 'sawtooth', 0.08);
-        break;
-      case 'flash':
-        this.tone(180, 1400, 0.35, 'sine', 0.08);
-        break;
-      case 'barrel':
-        this.tone(660, 660, 0.1, 'sine', 0.07);
-        this.tone(990, 990, 0.18, 'sine', 0.07, 0.09);
-        break;
-      case 'wave':
-        this.tone(440, 440, 0.12, 'triangle', 0.07);
-        this.tone(554, 554, 0.12, 'triangle', 0.07, 0.12);
-        this.tone(659, 659, 0.3, 'triangle', 0.07, 0.24);
-        break;
-      case 'start':
-        this.tone(330, 660, 0.25, 'triangle', 0.07);
-        break;
-      case 'denied':
-        this.tone(110, 100, 0.08, 'square', 0.03);
-        break;
-      case 'gameover':
-        this.tone(440, 70, 1.2, 'triangle', 0.1);
-        break;
-    }
-  }
-
-  private tone(from: number, to: number, duration: number, type: OscillatorType, volume: number, delay = 0): void {
-    const audio = this.audio;
-    if (!audio) return;
-    const start = audio.currentTime + delay;
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, start);
-    osc.frequency.exponentialRampToValueAtTime(to, start + duration);
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + duration + 0.05);
-  }
-
-  // ---------------------------------------------------------------- settings
-
-  private loadSettings(): void {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw) this.muted = Boolean(JSON.parse(raw).muted);
-    } catch {
-      // broken settings: keep the defaults
-    }
-  }
-
-  private saveSettings(): void {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ muted: this.muted }));
+  playSound(name: SoundName): void {
+    this.sound.play(name);
   }
 
   // ---------------------------------------------------------------- render
@@ -637,7 +566,7 @@ export class Game implements World {
     if (this.best) {
       this.drawText(ctx, `Рекорд ${Utils.formatScore(this.best.score)}`, WIDTH - 20, 80, 13, '#8995a5', 'right');
     }
-    if (this.muted) this.drawText(ctx, 'звук вимкнено (M)', WIDTH - 20, HEIGHT - 20, 12, '#8995a5', 'right');
+    if (this.sound.muted) this.drawText(ctx, 'звук вимкнено (M)', WIDTH - 20, HEIGHT - 20, 12, '#8995a5', 'right');
   }
 
   private drawBar(ctx: CanvasRenderingContext2D, x: number, y: number, fraction: number, color: string, label: string): void {
