@@ -13,7 +13,6 @@ export abstract class Enemy extends LivingEntity {
 
   constructor(x: number, y: number, radius: number, speed: number, hp: number) {
     super(x, y, radius, speed, hp);
-    GameManager.instance.events.on('flash', this.onFlash);
   }
 
   update(dt: number): void {
@@ -30,12 +29,13 @@ export abstract class Enemy extends LivingEntity {
     super.move(dt);
   }
 
-  protected onFlash = (event: FlashEvent): void => {
+  /** Called by the game for every living enemy when the lighthouse flashes. */
+  hitByFlash(event: FlashEvent): void {
     if (Utils.distance(this.x, this.y, event.x, event.y) > event.radius + this.radius) return;
     this.stunTimer = 1.2;
     GameManager.instance.game.spawnParticles(this.x, this.y, '#ffffff', 3);
     this.takeDamage(1.5);
-  };
+  }
 
   protected onDeath(): void {
     GameManager.instance.addScore(this.scoreValue);

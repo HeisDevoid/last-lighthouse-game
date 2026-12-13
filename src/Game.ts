@@ -378,6 +378,7 @@ export class Game {
   }
 
   private onFlash(event: FlashEvent): void {
+    for (const e of this.enemies) e.hitByFlash(event);
     for (const b of this.barrels) {
       if (Utils.distance(b.x, b.y, event.x, event.y) <= event.radius + b.radius) b.takeDamage(1.5);
     }
