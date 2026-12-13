@@ -7,9 +7,7 @@ import { OilBarrel } from './entities/OilBarrel';
 import { Particle } from './entities/Particle';
 import { Siren } from './entities/Siren';
 import { createEnemy } from './factories/EnemyFactory';
-import type { HighScoreModel } from './highscore/HighScoreModel';
-import { HighScoreServiceImpl } from './highscore/HighScoreServiceImpl';
-import type { IHighScoreService } from './highscore/IHighScoreService';
+import { HighScoreStorage, type HighScore } from './highscore/HighScoreStorage';
 import type { Player } from './model/Player';
 import { FLASH_COOLDOWN, FLASH_COST, PlayerService } from './services/PlayerService';
 import { GameState, type EnemyType } from './types';
@@ -42,8 +40,8 @@ export class Game {
   particles: Particle[] = [];
 
   private readonly playerService = new PlayerService();
-  private readonly highScores: IHighScoreService = new HighScoreServiceImpl();
-  private best: HighScoreModel | null = null;
+  private readonly highScores = new HighScoreStorage();
+  private best: HighScore | null = null;
   private newRecord = false;
 
   private spawnQueue: EnemyType[] = [];
@@ -680,7 +678,7 @@ export class Game {
     }
     if (this.best) {
       const best = this.best;
-      const label = `Рекорд: ${Utils.formatScore(best.score)} (хвиля ${best.wave}, ${best.savedAtLabel})`;
+      const label = `Рекорд: ${Utils.formatScore(best.score)} (хвиля ${best.wave}, ${Utils.formatDate(best.savedAt)})`;
       this.drawText(ctx, label, CENTER_X, 600, 13, '#8995a5');
     }
   }
