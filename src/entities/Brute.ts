@@ -1,3 +1,4 @@
+import type { World } from '../World';
 import { Ghost } from './Ghost';
 
 export class Brute extends Ghost {
@@ -5,8 +6,8 @@ export class Brute extends Ghost {
   scoreValue = 40;
   color = '#ff8fa3';
 
-  constructor(x: number, y: number) {
-    super(x, y, 22, 24, 4);
+  constructor(world: World, x: number, y: number) {
+    super(world, x, y, 22, 24, 4);
   }
 
   // brutes keep pushing through the light, just slower

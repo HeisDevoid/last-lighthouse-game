@@ -1,4 +1,4 @@
-import { GameManager } from '../GameManager';
+import type { World } from '../World';
 import { Ghost } from './Ghost';
 
 export class Runner extends Ghost {
@@ -9,13 +9,13 @@ export class Runner extends Ghost {
   protected override eyeSize = 0.22;
   private phase = Math.random() * Math.PI * 2;
 
-  constructor(x: number, y: number) {
-    super(x, y, 10, 82, 0.55);
+  constructor(world: World, x: number, y: number) {
+    super(world, x, y, 10, 82, 0.55);
   }
 
   // runners zigzag on their way to the island
   override move(dt: number): void {
-    const player = GameManager.instance.player;
+    const player = this.world.player;
     const angle = Math.atan2(player.y - this.y, player.x - this.x);
     this.phase += dt * 5;
     const swerve = Math.sin(this.phase) * 0.9;

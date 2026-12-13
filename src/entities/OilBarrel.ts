@@ -1,5 +1,5 @@
 import { CENTER_X, WIDTH } from '../config';
-import { GameManager } from '../GameManager';
+import type { World } from '../World';
 import { LivingEntity } from './LivingEntity';
 
 // A barrel drifts across the sea; holding it in the beam pulls it in and refills the lamp.
@@ -8,7 +8,11 @@ export class OilBarrel extends LivingEntity {
   private readonly direction: number;
   private bob = Math.random() * Math.PI * 2;
 
-  constructor(x: number, y: number) {
+  constructor(
+    private readonly world: World,
+    x: number,
+    y: number,
+  ) {
     super(x, y, 12, 36, 0.6);
     this.direction = x < CENTER_X ? 1 : -1;
   }
@@ -27,9 +31,9 @@ export class OilBarrel extends LivingEntity {
 
   // the beam "kills" a barrel by pulling it in
   protected override onDeath(): void {
-    GameManager.instance.player.changeOil(25);
-    GameManager.instance.game.spawnParticles(this.x, this.y, '#ffcf6b', 14);
-    GameManager.instance.game.playSound('barrel');
+    this.world.player.changeOil(25);
+    this.world.spawnParticles(this.x, this.y, '#ffcf6b', 14);
+    this.world.playSound('barrel');
   }
 
   draw(ctx: CanvasRenderingContext2D): void {

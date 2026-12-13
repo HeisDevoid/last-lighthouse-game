@@ -4,8 +4,9 @@ import { Runner } from '../entities/Runner';
 import { Siren } from '../entities/Siren';
 import { Wisp } from '../entities/Wisp';
 import type { EnemyType } from '../types';
+import type { World } from '../World';
 
-type EnemyConstructor = new (x: number, y: number) => Enemy;
+type EnemyConstructor = new (world: World, x: number, y: number) => Enemy;
 
 /** A new enemy type is one new line here. */
 const ENEMIES: Record<EnemyType, EnemyConstructor> = {
@@ -15,6 +16,6 @@ const ENEMIES: Record<EnemyType, EnemyConstructor> = {
   siren: Siren,
 };
 
-export function createEnemy(type: EnemyType, x: number, y: number): Enemy {
-  return new ENEMIES[type](x, y);
+export function createEnemy(type: EnemyType, world: World, x: number, y: number): Enemy {
+  return new ENEMIES[type](world, x, y);
 }

@@ -1,6 +1,6 @@
 import type { FlashEvent } from '../EventBus';
-import { GameManager } from '../GameManager';
 import { Utils } from '../Utils';
+import type { World } from '../World';
 import { LivingEntity } from './LivingEntity';
 
 export abstract class Enemy extends LivingEntity {
@@ -11,7 +11,14 @@ export abstract class Enemy extends LivingEntity {
   harmsIsland = true;
   stunTimer = 0;
 
-  constructor(x: number, y: number, radius: number, speed: number, hp: number) {
+  constructor(
+    protected readonly world: World,
+    x: number,
+    y: number,
+    radius: number,
+    speed: number,
+    hp: number,
+  ) {
     super(x, y, radius, speed, hp);
   }
 
@@ -24,7 +31,7 @@ export abstract class Enemy extends LivingEntity {
   }
 
   move(dt: number): void {
-    const player = GameManager.instance.player;
+    const player = this.world.player;
     this.steerTowards(player.x, player.y);
     super.move(dt);
   }
@@ -33,13 +40,13 @@ export abstract class Enemy extends LivingEntity {
   hitByFlash(event: FlashEvent): void {
     if (Utils.distance(this.x, this.y, event.x, event.y) > event.radius + this.radius) return;
     this.stunTimer = 1.2;
-    GameManager.instance.game.spawnParticles(this.x, this.y, '#ffffff', 3);
+    this.world.spawnParticles(this.x, this.y, '#ffffff', 3);
     this.takeDamage(1.5);
   }
 
   protected onDeath(): void {
-    GameManager.instance.addScore(this.scoreValue);
-    GameManager.instance.game.spawnParticles(this.x, this.y, this.color, 16);
-    GameManager.instance.game.playSound('kill');
+    this.world.addKill(this.scoreValue);
+    this.world.spawnParticles(this.x, this.y, this.color, 16);
+    this.world.playSound('kill');
   }
 }
