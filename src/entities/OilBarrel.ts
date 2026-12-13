@@ -27,7 +27,7 @@ export class OilBarrel extends LivingEntity {
 
   // the beam "kills" a barrel by pulling it in
   protected override onDeath(): void {
-    GameManager.instance.player.oil += 25;
+    GameManager.instance.player.changeOil(25);
     GameManager.instance.game.spawnParticles(this.x, this.y, '#ffcf6b', 14);
     GameManager.instance.game.playSound('barrel');
   }

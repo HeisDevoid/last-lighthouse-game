@@ -15,7 +15,7 @@ export class PlayerService {
 
   drainOil(player: Player, dt: number): void {
     const rate = player.focusing ? 3 : 1;
-    player.oil = Math.max(0, player.oil - rate * dt);
+    player.changeOil(-rate * dt);
   }
 
   updateCooldowns(player: Player, dt: number): void {
@@ -41,22 +41,22 @@ export class PlayerService {
   }
 
   flash(player: Player): void {
-    player.oil -= FLASH_COST;
+    player.changeOil(-FLASH_COST);
     player.flashCooldown = FLASH_COOLDOWN;
     GameManager.instance.events.emit('flash', { x: player.x, y: player.y, radius: FLASH_RADIUS });
   }
 
   damage(player: Player, amount: number): void {
-    player.hp = Math.max(0, player.hp - amount);
+    player.changeHp(-amount);
     GameManager.instance.events.emit('hurt', { amount });
   }
 
   refillOil(player: Player, amount: number): void {
-    player.oil = Math.min(player.maxOil, player.oil + amount);
+    player.changeOil(amount);
   }
 
   repair(player: Player, amount: number): void {
-    player.hp = Math.min(player.maxHp, player.hp + amount);
+    player.changeHp(amount);
   }
 
   isDead(player: Player): boolean {

@@ -20,7 +20,7 @@ export class Siren extends Enemy {
     super.update(dt);
     this.song += dt;
     const player = GameManager.instance.player;
-    player.oil = Math.max(0, player.oil - 3 * dt);
+    player.changeOil(-3 * dt);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
